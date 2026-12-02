@@ -1,0 +1,82 @@
+# Consulta de empresas por RUC
+
+Aplicación web que, a partir de un **RUC (13 dígitos)** o una **cédula (10 dígitos)**, consulta en paralelo dos fuentes públicas y presenta un informe combinado:
+
+| Fuente | Qué aporta | Cómo se lee |
+|---|---|---|
+| **cipherbyte** (`aggregator.cipherbyte.ec/company/{RUC}`) | SRI casi en tiempo real: estado, régimen, obligaciones, representante legal, contribuyente fantasma, 13 establecimientos con su estado | JSON |
+| **encuentra.ec** (`encuentra.ec/empresa/{RUC}/`) | Superintendencia de Compañías: tipo, constitución, capital, segmento, actividad, balances, indicadores y series anuales | Ficha HTML pública, leída por etiquetas de texto |
+
+El resultado incluye: datos del SRI, datos societarios, información financiera (KPI, gráfico, estado de resultados, balance, series), **comparación campo a campo** entre fuentes, **alertas automáticas** (fantasma, RUC inactivo, balance desactualizado, resultado que no cuadra, patrimonio atípico, CIIU distinto entre instituciones) y la tabla de establecimientos. Se puede descargar en JSON o imprimir a PDF. La interfaz sigue el estilo del AS2 (barra azul, botonera, campos en cuatro columnas, tarjetas y secciones plegables) y no tiene inicio de sesión.
+
+Botonera: nueva consulta · consultar · actualizar (vuelve a consultar las fuentes sin usar la caché) · imprimir/PDF · descargar JSON · limpiar.
+
+## Estructura
+
+```
+server.js                  Servidor Express: /api/consulta/{id}, caché, límite por IP
+src/identificacion.js      Validación de cédula/RUC (módulo 10 y 11)
+src/sources/cipherbyte.js  Conector SRI (JSON)
+src/sources/encuentra.js   Conector Superintendencia (lectura de la ficha HTML)
+src/analisis.js            Comparación entre fuentes y alertas
+public/index.html          Interfaz web con el estilo visual del AS2 (una sola página, sin dependencias)
+public/as2-logo.png        Logo AS2 de la barra superior
+fixtures/                  Datos de ejemplo para el modo demo
+```
+
+## Ejecutar en local
+
+Requiere Node.js 20.18.1 o superior.
+
+```bash
+npm install
+npm start            # consulta las fuentes reales  -> http://localhost:3000
+npm run demo         # usa los datos de ejemplo (RUC 0993190888001)
+```
+
+También acepta enlaces directos: `https://su-dominio/?ruc=0993190888001`.
+
+## API
+
+`GET /api/consulta/{ruc_o_cedula}` devuelve JSON con `fuentes.cipherbyte.datos`, `fuentes.encuentra.datos`, `comparacion` y `alertas`. Si una fuente falla, la otra se muestra igual y se indica el motivo. Esto permite integrarla con el AS2 u otros sistemas.
+
+## Publicar como sitio web
+
+El navegador no puede consultar las fuentes directamente (CORS), por eso la aplicación necesita su pequeño servidor Node. Opciones:
+
+**Docker (cualquier servidor o VPS)**
+```bash
+docker build -t consulta-ruc .
+docker run -d -p 3000:3000 --env-file .env --restart unless-stopped consulta-ruc
+```
+Luego ponga delante Nginx o Caddy con HTTPS y su dominio.
+
+**Render / Railway / Fly.io / Azure App Service**: cree un servicio web desde el repositorio; comando de inicio `npm start`; el puerto lo toma de `PORT`.
+
+**Servidor con PM2**
+```bash
+npm ci --omit=dev
+pm2 start server.js --name consulta-ruc
+```
+
+## Configuración (`.env`)
+
+Ver `.env.example`. Lo más relevante:
+- `MOSTRAR_ID_COMPLETA=0` enmascara la cédula del representante legal (recomendado por LOPDP).
+- `CACHE_MINUTOS`, `LIMITE_POR_MINUTO` protegen a las fuentes de exceso de consultas.
+- `CIPHERBYTE_URL` y `CIPHERBYTE_TOKEN` para cuando obtengan acceso de producción.
+- `DEPURACION=1` habilita `GET /api/depurar/encuentra/{RUC}`, que muestra las líneas de texto leídas de la ficha y los campos encontrados.
+
+## Mantenimiento del conector de encuentra.ec
+
+encuentra.ec no tiene API. El conector busca los datos por las etiquetas visibles («Capital suscrito», «Fecha de constitución», «Ingresos», tabla con columnas Ejercicio/Ingresos/Patrimonio…), no por el diseño de la página. Si el sitio cambia sus etiquetas:
+1. Active `DEPURACION=1` y abra `/api/depurar/encuentra/{RUC}`.
+2. Busque en `lineas` cómo aparece ahora la etiqueta.
+3. Agréguela a la lista correspondiente en `src/sources/encuentra.js` (`buscar([...])`).
+
+## Consideraciones antes de publicar
+
+- **cipherbyte**: el endpoint usado es el de *prueba* que el proveedor publica para evaluar. Para uso en producción solicite acceso a su API.
+- **encuentra.ec**: revise sus términos de uso antes de explotar la ficha de forma automatizada o con fines comerciales; la caché y el límite por IP reducen la carga sobre el sitio.
+- **Datos personales**: el nombre y la cédula del representante legal son datos personales; trátelos según la LOPDP.
+- La información es referencial. Para trámites oficiales, verifique en el SRI y en la Superintendencia de Compañías.
