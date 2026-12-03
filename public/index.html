@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de empresas por RUC · AS2</title>
+<meta name="description" content="Consulta una empresa ecuatoriana por RUC o cédula: estado tributario del SRI y datos societarios y financieros de la Superintendencia de Compañías.">
+<link rel="icon" href="as2-logo.png">
+<style>
+:root{--azul:#2196f3;--azul-o:#1976d2;--azul-c:#e3f2fd;--txt:#212529;--gris:#6c757d;--gris2:#495057;--borde:#ced4da;--linea:#dee2e6;--fondo:#f8f9fa;
+  --verde:#4caf50;--verde-o:#2e7d32;--rojo:#f44336;--rojo-o:#c62828;--naranja:#ff9800;--naranja-o:#e65100}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Nunito Sans","Source Sans 3","Segoe UI",Roboto,Arial,sans-serif;color:var(--txt);background:#fff;font-size:15px}
+button{font:inherit;cursor:pointer}
+.topbar{height:62px;background:var(--azul);display:flex;align-items:center;padding:0 18px;position:sticky;top:0;z-index:20}
+.topbar img{height:48px;display:block}
+.page{padding:8px 10px 0;max-width:1500px;margin:0 auto}
+.toolbar{background:var(--fondo);border-bottom:1px solid #e9ecef;padding:6px 4px;display:flex;gap:6px;flex-wrap:wrap}
+.tb{width:40px;height:40px;background:var(--azul);border:0;border-radius:4px;display:grid;place-items:center;padding:0}
+.tb:hover{background:var(--azul-o)} .tb:disabled{opacity:.45;cursor:not-allowed}
+.tb svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.resumen{display:grid;grid-template-columns:repeat(4,auto 1fr);gap:4px 14px;font-weight:700;font-size:16px;padding:12px 6px 4px;align-items:baseline}
+.resumen span:nth-child(even){text-align:right;padding-right:28px;font-variant-numeric:tabular-nums}
+.titulo{display:flex;align-items:center;gap:12px;padding:6px 0 10px;flex-wrap:wrap}
+.titulo h1{font-size:21px;margin:0;font-weight:800;letter-spacing:.01em;text-transform:uppercase}
+.btn{background:var(--azul);color:#fff;border:0;border-radius:4px;padding:8px 14px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--azul-o)} .btn:disabled{opacity:.6;cursor:wait}
+.btn svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2}
+.opciones{position:relative}
+.menu{position:absolute;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--linea);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:260px;z-index:10;padding:4px 0}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 14px;color:var(--txt)}
+.menu button:hover{background:var(--azul-c)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:0 6px}
+@media (max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}.resumen{grid-template-columns:repeat(2,auto 1fr)}}
+@media (max-width:640px){.grid4{grid-template-columns:1fr}.resumen{grid-template-columns:auto 1fr}}
+.campo label{display:block;font-weight:700;font-size:15px;margin:6px 0 3px}
+.input{border:1px solid var(--borde);border-radius:4px;padding:9px 11px;min-height:40px;background:#fff;font-size:15px;color:var(--gris2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.input.ok{color:var(--verde-o);font-weight:700} .input.bad{color:var(--rojo-o);font-weight:700}
+.busq{display:flex}
+.busq input{flex:1;min-width:0;border:1px solid var(--borde);border-right:0;border-radius:4px 0 0 4px;padding:9px 11px;font:inherit;font-size:15px;letter-spacing:.03em}
+.busq input:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 2px rgba(33,150,243,.2)}
+.busq button{border:0;background:var(--azul);color:#fff;border-radius:0 4px 4px 0;width:44px;display:grid;place-items:center}
+.busq button svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2}
+hr.sep{border:0;border-top:2px solid var(--linea);margin:14px 0}
+.caja{border:1px solid var(--linea);border-radius:4px;margin-bottom:14px;background:#fff}
+.panel-t{font-size:22px;font-weight:400;color:var(--gris2);margin:6px 16px 0;padding-bottom:8px;border-bottom:1.5px solid var(--gris)}
+.alerta{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:4px;margin-bottom:7px;font-size:14px}
+.alerta.info{background:var(--azul-c);color:#0d47a1;border-left:4px solid var(--azul)}
+.alerta.media{background:#fff3e0;color:var(--naranja-o);border-left:4px solid var(--naranja)}
+.alerta.alta{background:#ffebee;color:var(--rojo-o);border-left:4px solid var(--rojo)}
+.alerta b{flex:0 0 auto}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:12px 0}
+@media (max-width:1100px){.cards{grid-template-columns:1fr}}
+.card{border:1px solid #e9ecef;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.06);background:#fff}
+.card h3{font-size:15px;font-weight:600;margin:0;padding:10px 12px;border-bottom:1px solid #f1f3f5;display:flex;align-items:center;gap:8px}
+.card h3 svg{width:16px;height:16px;stroke:var(--azul);fill:none;stroke-width:2.2}
+.card .c{padding:12px}
+.vacio{color:var(--gris);text-align:center;padding:30px 10px;font-size:16px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{border:1px solid #e0e0e0;border-left:5px solid var(--verde);border-radius:8px;padding:10px 12px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;gap:12px;align-items:center}
+.kpi.r{border-left-color:var(--rojo)} .kpi.n{border-left-color:var(--naranja)} .kpi.a{border-left-color:var(--azul)}
+.kpi .ic svg{width:24px;height:24px;fill:none;stroke-width:2}
+.kpi .l{font-size:12.5px;font-weight:600;color:var(--gris2);text-transform:uppercase}
+.kpi .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--gris)}
+.barras .f{display:grid;grid-template-columns:56px 1fr;align-items:center;margin:9px 0;font-size:13px;color:var(--gris2)}
+.barras .f div{display:flex;align-items:center;gap:6px;min-width:0}
+.barras .f i{display:block;height:26px;background:#2b96d8;border-radius:2px;min-width:2px}
+.barras .f i.neg{background:var(--rojo)}
+.barras .f span{font-size:14px;color:#333;white-space:nowrap}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px;margin:0}
+.dl dt{color:var(--gris2);font-weight:600} .dl dd{margin:0}
+.si{color:var(--verde-o);font-weight:700} .no{color:var(--rojo-o);font-weight:700} .nd{color:var(--gris)}
+.acc{border:1px solid var(--linea);border-radius:6px;margin-bottom:14px;overflow:hidden}
+.acc-h{background:var(--fondo);padding:16px 18px;font-size:20px;font-weight:700;color:var(--gris2);display:flex;gap:14px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--linea);text-align:left}
+.acc-h::before{content:"";width:10px;height:10px;border-right:2px solid var(--gris2);border-bottom:2px solid var(--gris2);transform:rotate(45deg);margin-top:-5px;transition:transform .15s}
+.acc.cerrado .acc-h::before{transform:rotate(-45deg);margin-top:0}
+.acc.cerrado .acc-body{display:none}
+.acc-c{padding:14px 18px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--fondo);text-align:left;font-weight:700;color:var(--gris2);padding:10px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+th.s{cursor:pointer;user-select:none} th.s::after{content:" ⇅";font-weight:400} th.s.asc::after{content:" ↑";color:var(--azul)} th.s.desc::after{content:" ↓";color:var(--azul)}
+td{padding:9px 8px;border-bottom:1px solid #e9ecef;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{border-radius:4px;padding:2px 8px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.tag.ab{background:#e8f5e9;color:var(--verde-o)}.tag.ce{background:#ffebee;color:var(--rojo-o)}.tag.dif{background:#fff3e0;color:var(--naranja-o)}.tag.sd{background:#f1f3f5;color:var(--gris)}
+.pag{display:flex;justify-content:center;gap:14px;align-items:center;color:var(--gris);padding:12px 0 4px;font-size:15px}
+.pag button{background:none;border:0;color:var(--gris);font-size:17px;padding:2px 6px}
+.pag button:disabled{opacity:.35;cursor:default}
+.pag select{border:1px solid var(--borde);border-radius:4px;padding:4px 8px;font:inherit}
+.tabs{display:flex;gap:40px;padding:6px 26px 0;font-size:19px;font-weight:700;color:var(--gris2);border-bottom:1px solid var(--linea)}
+.tabs button{background:none;border:0;padding:10px 0;color:inherit;font-weight:700;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--azul);border-bottom-color:var(--azul)}
+.msg{padding:12px 16px;border-radius:4px;margin:10px 6px}
+.msg.error{background:#ffebee;color:var(--rojo-o);border-left:4px solid var(--rojo)}
+.msg.aviso{background:#fff3e0;color:var(--naranja-o);border-left:4px solid var(--naranja)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 6px 6px}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:4px;font-weight:600}
+.chip.ok{background:#e8f5e9;color:var(--verde-o)} .chip.bad{background:#ffebee;color:var(--rojo-o)} .chip.gr{background:#f1f3f5;color:var(--gris2)}
+.cargando{display:flex;align-items:center;gap:10px;color:var(--gris);padding:40px 0;justify-content:center;font-size:16px}
+.spinner{width:22px;height:22px;border:3px solid var(--linea);border-top-color:var(--azul);border-radius:50%;animation:g .8s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+.pie{text-align:center;font-size:15px;padding:12px 10px 16px;border-top:1px solid #eee;margin-top:10px}
+.pie small{display:block;color:var(--gris);font-size:12.5px;margin-top:4px}
+.oculto{display:none!important}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 18px;border-radius:4px;font-size:14px;z-index:50}
+@media print{
+  .topbar,.toolbar,.opciones,.busq button,.pag,.tabs{display:none!important}
+  .acc.cerrado .acc-body{display:block} .card,.acc,.caja{break-inside:avoid}
+  .topbar{position:static}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><img src="as2-logo.png" alt="AS2 Software CRM"></div>
+
+<div class="page">
+  <div class="toolbar">
+    <button class="tb" id="tNuevo" title="Nueva consulta"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg></button>
+    <button class="tb" id="tBuscar" title="Consultar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
+    <button class="tb" id="tRefrescar" title="Actualizar (consulta de nuevo las fuentes)" disabled><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+    <button class="tb" id="tImprimir" title="Imprimir / PDF" disabled><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z"/></svg></button>
+    <button class="tb" id="tJson" title="Descargar JSON" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></button>
+    <button class="tb" id="tLimpiar" title="Limpiar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div class="resumen" id="resumen">
+    <span>Ingresos</span><span>—</span><span>Resultado Neto -</span><span>—</span>
+    <span>Activo Total -</span><span>—</span><span>Patrimonio -</span><span>—</span>
+  </div>
+
+  <div class="titulo">
+    <h1 id="titulo">Consulta de empresas por RUC</h1>
+    <div class="opciones oculto" id="opciones">
+      <button class="btn" id="bOpciones" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ver Opciones &nbsp;⌄</button>
+      <div class="menu oculto" id="menu">
+        <button data-op="encuentra">Abrir ficha en encuentra.ec</button>
+        <button data-op="sri">Ver respuesta del SRI (cipherbyte)</button>
+        <button data-op="enlace">Copiar enlace de esta consulta</button>
+        <button data-op="json">Descargar JSON</button>
+        <button data-op="imprimir">Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <form class="grid4" id="form" autocomplete="off">
+    <div class="campo"><label for="ident">Identificación*</label>
+      <div class="busq"><input id="ident" inputmode="numeric" maxlength="13" placeholder="RUC (13) o cédula (10)"><button type="submit" title="Consultar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button></div></div>
+    <div class="campo"><label>Tipo Identificación</label><div class="input" data-f="tipo">—</div></div>
+    <div class="campo"><label>Estado RUC (SRI)</label><div class="input" data-f="estado">—</div></div>
+    <div class="campo"><label>Situación (Supercías)</label><div class="input" data-f="situacion">—</div></div>
+    <div class="campo"><label>Razón Social</label><div class="input" data-f="razon">—</div></div>
+    <div class="campo"><label>Representante Legal</label><div class="input" data-f="rep">—</div></div>
+    <div class="campo"><label>Régimen</label><div class="input" data-f="regimen">—</div></div>
+    <div class="campo"><label>Segmento</label><div class="input" data-f="segmento">—</div></div>
+    <div class="campo"><label>Fecha Constitución</label><div class="input" data-f="constitucion">—</div></div>
+    <div class="campo"><label>Capital Suscrito</label><div class="input" data-f="capital">—</div></div>
+    <div class="campo"><label>Dirección Matriz</label><div class="input" data-f="direccion">—</div></div>
+    <div class="campo"><label>Teléfono</label><div class="input" data-f="telefono">—</div></div>
+  </form>
+
+  <div id="estadoFuentes"></div>
+  <hr class="sep">
+  <div id="salida"><div class="vacio">Ingrese un RUC o una cédula y presione Enter para consultar.</div></div>
+
+  <div class="pie"><b>Organización:</b> ASINFO SOFTWARE &amp; DESARROLLO S.A. &nbsp;&nbsp; <b>Fuentes:</b> SRI (cipherbyte) · Superintendencia de Compañías (encuentra.ec)
+    <small>Información pública y referencial. Para trámites oficiales verifique en el SRI y en la Superintendencia de Compañías.</small></div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const salida = $('#salida');
+  let actual = null;
+
+  // ---------- formato ----------
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ND = '<span class="nd">—</span>';
+  const val = (v) => (v === null || v === undefined || v === '') ? ND : esc(v);
+  const dinero = (n, dec = 2) => Number.isFinite(n) ? '$' + n.toLocaleString('es-EC', {minimumFractionDigits:dec, maximumFractionDigits:dec}) : '—';
+  const num = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString('es-EC', {minimumFractionDigits:d, maximumFractionDigits:d}) : '—';
+  const pct = (n) => Number.isFinite(n) ? num(n, 1) + ' %' : '—';
+  const corto = (n) => !Number.isFinite(n) ? '—' : Math.abs(n) >= 1e6 ? '$' + num(n / 1e6, 1) + 'M' : '$' + num(n / 1e3, 1) + 'K';
+  const fecha = (s) => { if (!s) return '—'; const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s); };
+  const esFecha = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const siNo = (v) => v === true ? 'Sí' : v === false ? 'No' : ND;
+  const riesgo = (v) => v === true ? '<span class="no">Sí</span>' : v === false ? '<span class="si">No</span>' : ND;
+  const obligacion = (v) => v === true ? '<span class="si">Sí</span>' : v === false ? 'No' : ND;
+
+  function toast(t){
+    const d = document.createElement('div'); d.className = 'toast'; d.textContent = t;
+    document.body.appendChild(d); setTimeout(() => d.remove(), 2200);
+  }
+
+  // ---------- encabezado y campos ----------
+  function setCampo(f, texto, clase){
+    const el = $(`[data-f="${f}"]`);
+    el.textContent = (texto === null || texto === undefined || texto === '') ? '—' : texto;
+    el.title = el.textContent;
+    el.className = 'input' + (clase ? ' ' + clase : '');
+  }
+  function limpiarCabecera(){
+    ['tipo','estado','situacion','razon','rep','regimen','segmento','constitucion','capital','direccion','telefono'].forEach(f => setCampo(f, null));
+    $('#resumen').innerHTML = '<span>Ingresos</span><span>—</span><span>Resultado Neto -</span><span>—</span><span>Activo Total -</span><span>—</span><span>Patrimonio -</span><span>—</span>';
+    $('#titulo').textContent = 'Consulta de empresas por RUC';
+    $('#opciones').classList.add('oculto');
+    $('#estadoFuentes').innerHTML = '';
+    ['#tRefrescar','#tImprimir','#tJson'].forEach(s => $(s).disabled = true);
+  }
+
+  function cabecera(d){
+    const sri = d.fuentes.cipherbyte.datos, sc = d.fuentes.encuentra.datos;
+    const estado = (sri && sri.estado) || (sc && sc.tributario && sc.tributario.estadoRuc) || null;
+    setCampo('tipo', (d.ruc.length === 13 ? 'RUC · ' : '') + d.tipoIdentificacion);
+    setCampo('estado', estado ? estado.toUpperCase() : null, estado ? (/ACTIV/i.test(estado) ? 'ok' : 'bad') : '');
+    setCampo('situacion', sc && sc.situacion ? sc.situacion.toUpperCase() : null, sc && sc.situacion ? (/ACTIVA/i.test(sc.situacion) ? 'ok' : 'bad') : '');
+    setCampo('razon', (sc && sc.razonSocial) || (sri && sri.razonSocial));
+    setCampo('rep', sri && sri.representantesLegales.length ? sri.representantesLegales.map(r => r.nombre).join(' · ') : null);
+    setCampo('regimen', sri ? [sri.regimen, sri.categoria].filter(Boolean).join(' · ') : (sc && sc.tributario.regimen));
+    setCampo('segmento', sc && sc.segmento);
+    setCampo('constitucion', sc && sc.fechaConstitucion ? fecha(sc.fechaConstitucion) : null);
+    setCampo('capital', sc && Number.isFinite(sc.capitalSuscrito) ? dinero(sc.capitalSuscrito) : null);
+    const matriz = sri && sri.establecimientos.find(e => e.matriz);
+    setCampo('direccion', (sc && sc.direccion) || (matriz && matriz.direccion));
+    setCampo('telefono', sc && sc.telefono);
+
+    const er = sc ? sc.estadoResultados : {}, b = sc ? sc.balance : {};
+    const anio = sc && sc.ultimoBalance ? ' ' + sc.ultimoBalance : '';
+    $('#resumen').innerHTML = `<span>Ingresos${esc(anio)}</span><span>${dinero(er.ingresos)}</span><span>Resultado Neto -</span><span>${dinero(er.resultadoNeto)}</span>
+      <span>Activo Total -</span><span>${dinero(b.totalActivo)}</span><span>Patrimonio -</span><span>${dinero(b.patrimonio)}</span>`;
+    $('#titulo').textContent = `RUC ${d.ruc} ${d.razonSocial || ''}`.trim();
+    $('#opciones').classList.remove('oculto');
+    ['#tRefrescar','#tImprimir','#tJson'].forEach(s => $(s).disabled = false);
+
+    const chip = (n, x) => x.ok ? `<span class="chip ok">✓ ${n}</span>` : `<span class="chip bad" title="${esc(x.error)}">✗ ${n}: ${esc(x.error)}</span>`;
+    $('#estadoFuentes').innerHTML = `<div class="chips" style="margin-top:10px">${chip('SRI · cipherbyte', d.fuentes.cipherbyte)}${chip('Supercías · encuentra.ec', d.fuentes.encuentra)}
+      <span class="chip gr">${d.desdeCache ? 'Desde caché · ' : ''}Consultado ${new Date(d.consultadoEn).toLocaleString('es-EC')}</span></div>`
+      + (d.advertencias && d.advertencias.length ? `<div class="msg aviso">${d.advertencias.map(esc).join('<br>')}</div>` : '');
+  }
+
+  // ---------- secciones ----------
+  const ICO = {
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>',
+    barras: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7H4V5h11"/></svg>',
+  };
+
+  function alertas(d){
+    if (!d.alertas || !d.alertas.length) return '';
+    const et = {alta:'Riesgo:', media:'Atención:', info:'Nota:'};
+    return `<div class="caja"><div class="panel-t">Alertas y Observaciones</div><div style="padding:12px 16px">
+      ${d.alertas.map(a => `<div class="alerta ${esc(a.nivel)}"><b>${et[a.nivel] || 'Nota:'}</b><span>${esc(a.mensaje)}</span></div>`).join('')}</div></div>`;
+  }
+
+  function tarjetas(d){
+    const sri = d.fuentes.cipherbyte.datos, sc = d.fuentes.encuentra.datos;
+    let kpis = `<div class="vacio">Sin información financiera en la Superintendencia.</div>`;
+    let barras = kpis;
+    if (sc && (Number.isFinite(sc.estadoResultados.ingresos) || sc.series.length)){
+      const ind = sc.indicadores, er = sc.estadoResultados;
+      const anio = sc.ultimoBalance || '';
+      kpis = `<div class="kpis">
+        <div class="kpi"><div class="ic"><svg viewBox="0 0 24 24" stroke="#4caf50"><path d="M3 4h2l2 11h11l2-7H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></div><div><div class="l">Ingresos ${esc(anio)}</div><div class="v">${dinero(er.ingresos, 0)}</div><div class="s">${Number.isFinite(ind.variacionIngresosPct) ? (ind.variacionIngresosPct > 0 ? '+' : '') + pct(ind.variacionIngresosPct) + ' vs año anterior' : '&nbsp;'}</div></div></div>
+        <div class="kpi a"><div class="ic"><svg viewBox="0 0 24 24" stroke="#2196f3"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><div><div class="l">Liquidez corriente</div><div class="v">${num(ind.liquidezCorriente, 2)}</div></div></div>
+        <div class="kpi r"><div class="ic"><svg viewBox="0 0 24 24" stroke="#f44336"><path d="M12 3v18M7 8h7a3 3 0 0 1 0 6H8"/></svg></div><div><div class="l">Endeudamiento</div><div class="v">${pct(ind.endeudamientoPct)}</div></div></div>
+        <div class="kpi n"><div class="ic"><svg viewBox="0 0 24 24" stroke="#ff9800"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div><div><div class="l">ROE</div><div class="v">${pct(ind.roePct)}</div><div class="s">Margen neto ${pct(ind.margenNetoPct)}</div></div></div>
+      </div>`;
+      const s = sc.series.filter(x => Number.isFinite(x.ingresos) && x.ingresos !== 0).slice(-6).reverse();
+      if (s.length){
+        const max = Math.max(...s.map(x => Math.abs(x.ingresos)), 1);
+        barras = `<div class="barras">${s.map(x => `<div class="f">${esc(x.anio)}<div><i class="${x.ingresos < 0 ? 'neg' : ''}" style="width:${Math.max(1, Math.abs(x.ingresos) / max * 78).toFixed(1)}%"></i><span>${corto(x.ingresos)}</span></div></div>`).join('')}</div>`;
+      }
+    }
+    let trib = `<div class="vacio">${esc(d.fuentes.cipherbyte.error || 'Sin datos del SRI.')}</div>`;
+    if (sri){
+      const r = sri.resumenEstablecimientos;
+      trib = `<dl class="dl">
+        <dt>Obligado a llevar contabilidad</dt><dd>${obligacion(sri.obligadoContabilidad)}</dd>
+        <dt>Agente de retención</dt><dd>${obligacion(sri.agenteRetencion)}</dd>
+        <dt>Contribuyente especial</dt><dd>${siNo(sri.contribuyenteEspecial)}</dd>
+        <dt>Contribuyente fantasma</dt><dd>${riesgo(sri.contribuyenteFantasma)}</dd>
+        <dt>Transacciones inexistentes</dt><dd>${riesgo(sri.transaccionesInexistentes)}</dd>
+        <dt>Actividad (SRI)</dt><dd>${val(sri.actividadPrincipal)}</dd>
+        <dt>Inicio de actividades</dt><dd>${fecha(sri.fechaInicioActividades)}</dd>
+        ${sri.fechaCese ? `<dt>Fecha de cese</dt><dd class="no">${fecha(sri.fechaCese)}</dd>` : ''}
+        <dt>Actualización SRI</dt><dd>${fecha(sri.fechaActualizacionSRI)}</dd>
+        <dt>Establecimientos</dt><dd>${r.total} · ${r.abiertos} abiertos · ${r.cerrados} cerrados</dd>
+      </dl>`;
+    }
+    return `<div class="cards">
+      <div class="card"><h3>${ICO.info}Información Resumida</h3><div class="c">${kpis}</div></div>
+      <div class="card"><h3>${ICO.barras}Ingresos por Año (USD)</h3><div class="c">${barras}</div></div>
+      <div class="card"><h3>${ICO.check}Estado Tributario SRI</h3><div class="c">${trib}</div></div>
+    </div>`;
+  }
+
+  function acordeon(id, titulo, cuerpo){
+    return `<div class="acc" id="${id}"><button type="button" class="acc-h">${esc(titulo)}</button><div class="acc-body">${cuerpo}</div></div>`;
+  }
+
+  function comparacion(d){
+    if (!d.fuentes.cipherbyte.datos || !d.fuentes.encuentra.datos) return '';
+    const corte = d.fuentes.encuentra.datos.tributario && d.fuentes.encuentra.datos.tributario.fechaCorte;
+    const v = (x) => esFecha(x) ? fecha(x) : val(x);
+    const res = (c) => c.coincide === true ? '<span class="tag ab">Coincide</span>'
+      : c.coincide === false ? `<span class="tag dif">${c.campo === 'CIIU' ? 'Clasificación distinta' : 'Difiere'}</span>` : '<span class="tag sd">Sin dato</span>';
+    return acordeon('accComp', 'Comparación entre Fuentes', `<div class="acc-c"><table>
+      <thead><tr><th>Dato</th><th>SRI (cipherbyte · en vivo)</th><th>Supercías (encuentra.ec${corte ? ' · corte ' + fecha(corte) : ''})</th><th>Resultado</th></tr></thead>
+      <tbody>${d.comparacion.map(c => `<tr><td>${esc(c.campo)}</td><td>${v(c.sri)}</td><td>${v(c.supercias)}</td><td>${res(c)}</td></tr>`).join('')}</tbody></table></div>`);
+  }
+
+  function financiero(d){
+    const sc = d.fuentes.encuentra.datos;
+    if (!sc || (!Number.isFinite(sc.estadoResultados.ingresos) && !sc.balance.totalActivo)) return '';
+    const er = sc.estadoResultados, b = sc.balance;
+    const fila = (k, v) => `<tr><td>${k}</td><td class="n">${dinero(v)}</td></tr>`;
+    return acordeon('accFin', `Estado de Resultados y Balance${sc.ultimoBalance ? ' ' + sc.ultimoBalance : ''}`, `<div class="acc-c" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start">
+      <table><thead><tr><th>Estado de resultados</th><th class="n">USD</th></tr></thead><tbody>
+        ${fila('Ingresos', er.ingresos)}${fila('Costo de ventas', er.costoVentas)}${fila('Gastos', er.gastos)}${fila('<b>Resultado neto</b>', er.resultadoNeto)}</tbody></table>
+      <table><thead><tr><th>Balance</th><th class="n">USD</th></tr></thead><tbody>
+        ${fila('Activo corriente', b.activoCorriente)}${fila('Activo no corriente', b.activoNoCorriente)}${fila('<b>Total activo</b>', b.totalActivo)}
+        ${fila('Pasivo corriente', b.pasivoCorriente)}${fila('Pasivo no corriente', b.pasivoNoCorriente)}${fila('<b>Patrimonio</b>', b.patrimonio)}</tbody></table>
+      ${sc.posicionRelativa && sc.posicionRelativa.length ? `<div><b>Posición relativa</b> <span class="nd">(cálculo de encuentra.ec)</span><ul style="margin:8px 0 0;padding-left:20px">${sc.posicionRelativa.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    </div>`);
+  }
+
+  // ---------- tablas ordenables y paginadas ----------
+  const tablas = {};
+  function tablaDatos(id, cols, filas, porPagina){
+    tablas[id] = {cols, filas, orden: null, dir: 1, pagina: 0, porPagina, filtro: null};
+    return `<div class="acc-c"><table id="${id}"><thead><tr>${cols.map((c, i) => `<th class="${c.ord ? 's' : ''} ${c.n ? 'n' : ''}" data-i="${i}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody></tbody></table>
+      ${porPagina ? `<div class="pag" data-t="${id}"><span class="info"></span><button data-p="ini">«</button><button data-p="ant">‹</button><button data-p="sig">›</button><button data-p="fin">»</button>
+      <select>${[5,10,25,50].map(n => `<option ${n === porPagina ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}</div>`;
+  }
+  function pintarTabla(id){
+    const t = tablas[id]; const el = $('#' + id); if (!t || !el) return;
+    let filas = t.filtro ? t.filas.filter(t.filtro) : t.filas.slice();
+    if (t.orden !== null){
+      const k = t.cols[t.orden].k;
+      filas.sort((a, b) => { const x = a[k], y = b[k]; if (x === y) return 0; if (x === null || x === undefined) return 1; if (y === null || y === undefined) return -1; return (x > y ? 1 : -1) * t.dir; });
+    }
+    const total = filas.length;
+    let vis = filas;
+    const pag = $(`.pag[data-t="${id}"]`);
+    if (t.porPagina){
+      const paginas = Math.max(1, Math.ceil(total / t.porPagina));
+      t.pagina = Math.min(t.pagina, paginas - 1);
+      vis = filas.slice(t.pagina * t.porPagina, (t.pagina + 1) * t.porPagina);
+      if (pag){
+        $('.info', pag).textContent = `(${t.pagina + 1}/${paginas})`;
+        $('[data-p="ini"]', pag).disabled = $('[data-p="ant"]', pag).disabled = t.pagina === 0;
+        $('[data-p="sig"]', pag).disabled = $('[data-p="fin"]', pag).disabled = t.pagina >= paginas - 1;
+        pag.classList.toggle('oculto', total <= 5 && t.porPagina >= total);
+      }
+    }
+    $('tbody', el).innerHTML = vis.length ? vis.map(f => `<tr>${t.cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.r ? c.r(f) : val(f[c.k])}</td>`).join('')}</tr>`).join('')
+      : `<tr><td colspan="${t.cols.length}">No hay datos</td></tr>`;
+    $$('th', el).forEach((th, i) => { th.classList.toggle('asc', t.orden === i && t.dir === 1); th.classList.toggle('desc', t.orden === i && t.dir === -1); });
+  }
+
+  function series(d){
+    const sc = d.fuentes.encuentra.datos;
+    if (!sc || !sc.series.length) return '';
+    const cols = [
+      {t:'Año', k:'anio', ord:true},
+      {t:'Ingresos', k:'ingresos', ord:true, n:true, r:f => dinero(f.ingresos)},
+      {t:'Resultado Neto', k:'resultadoNeto', ord:true, n:true, r:f => dinero(f.resultadoNeto)},
+      {t:'Activo', k:'activo', ord:true, n:true, r:f => dinero(f.activo)},
+      {t:'Patrimonio', k:'patrimonio', ord:true, n:true, r:f => dinero(f.patrimonio)},
+      {t:'Empleados', k:'empleados', ord:true, n:true, r:f => num(f.empleados)},
+    ];
+    const html = acordeon('accSeries', 'Series Anuales', tablaDatos('tSeries', cols, sc.series.slice().reverse(), 10));
+    return html;
+  }
+
+  function establecimientos(d){
+    const sri = d.fuentes.cipherbyte.datos;
+    if (!sri || !sri.establecimientos.length) return '';
+    const r = sri.resumenEstablecimientos;
+    const cols = [
+      {t:'Nº', k:'numero', ord:true},
+      {t:'Tipo', k:'tipo', ord:true, r:f => f.matriz ? '<b>Matriz</b>' : val(f.tipo)},
+      {t:'Nombre Comercial', k:'nombreComercial', ord:true},
+      {t:'Dirección', k:'direccion', ord:true},
+      {t:'Estado', k:'estado', r:f => `<span class="tag ${/ABIERT/i.test(f.estado || '') ? 'ab' : 'ce'}">${esc(f.estado)}</span>`},
+    ];
+    return acordeon('accEst', 'Establecimientos', `<div class="tabs" id="tabsEst">
+      <button type="button" class="on" data-f="abiertos">Abiertos (${r.abiertos})</button><button type="button" data-f="cerrados">Cerrados (${r.cerrados})</button><button type="button" data-f="todos">Todos (${r.total})</button></div>`
+      + tablaDatos('tEst', cols, sri.establecimientos, 10));
+  }
+
+  function activar(){
+    $$('.acc-h', salida).forEach(h => h.onclick = () => h.parentElement.classList.toggle('cerrado'));
+    Object.keys(tablas).forEach(id => {
+      const el = $('#' + id); if (!el) return;
+      $$('th.s', el).forEach(th => th.onclick = () => {
+        const t = tablas[id], i = Number(th.dataset.i);
+        t.dir = t.orden === i ? -t.dir : 1; t.orden = i; t.pagina = 0; pintarTabla(id);
+      });
+      const pag = $(`.pag[data-t="${id}"]`);
+      if (pag){
+        $$('button', pag).forEach(b => b.onclick = () => {
+          const t = tablas[id]; const total = (t.filtro ? t.filas.filter(t.filtro) : t.filas).length;
+          const ult = Math.max(0, Math.ceil(total / t.porPagina) - 1);
+          t.pagina = {ini:0, ant:Math.max(0, t.pagina - 1), sig:Math.min(ult, t.pagina + 1), fin:ult}[b.dataset.p];
+          pintarTabla(id);
+        });
+        $('select', pag).onchange = (e) => { tablas[id].porPagina = Number(e.target.value); tablas[id].pagina = 0; pintarTabla(id); };
+      }
+    });
+    const tabs = $('#tabsEst');
+    if (tabs){
+      const filtros = {abiertos: f => /ABIERT/i.test(f.estado || ''), cerrados: f => !/ABIERT/i.test(f.estado || ''), todos: null};
+      const aplicar = (k) => { tablas.tEst.filtro = filtros[k]; tablas.tEst.pagina = 0; $$('button', tabs).forEach(b => b.classList.toggle('on', b.dataset.f === k)); pintarTabla('tEst'); };
+      $$('button', tabs).forEach(b => b.onclick = () => aplicar(b.dataset.f));
+      aplicar(tablas.tEst.filas.some(filtros.abiertos) ? 'abiertos' : 'todos');
+    }
+    Object.keys(tablas).forEach(pintarTabla);
+  }
+
+  function pintar(d){
+    Object.keys(tablas).forEach(k => delete tablas[k]);
+    cabecera(d);
+    salida.innerHTML = alertas(d) + tarjetas(d) + comparacion(d) + financiero(d) + series(d) + establecimientos(d);
+    activar();
+  }
+
+  // ---------- consulta ----------
+  async function consultar(id, refrescar){
+    const limpio = String(id).replace(/\D/g, '');
+    $('#ident').value = limpio;
+    if (limpio.length !== 10 && limpio.length !== 13){
+      salida.innerHTML = '<div class="msg error">Ingrese un RUC de 13 dígitos o una cédula de 10 dígitos.</div>';
+      return;
+    }
+    limpiarCabecera();
+    salida.innerHTML = '<div class="cargando"><div class="spinner"></div>Consultando SRI y Superintendencia de Compañías…</div>';
+    $('#tBuscar').disabled = true;
+    try{
+      const r = await fetch('/api/consulta/' + encodeURIComponent(limpio) + (refrescar ? '?refrescar=1' : ''));
+      const d = await r.json();
+      if (!d.ok){
+        actual = null;
+        salida.innerHTML = `<div class="msg error">${esc(d.error || 'No se encontró información.')}</div>`
+          + (d.fuentes ? `<div class="chips">${['cipherbyte','encuentra'].map(k => d.fuentes[k].ok ? '' : `<span class="chip bad">✗ ${k === 'cipherbyte' ? 'SRI · cipherbyte' : 'Supercías · encuentra.ec'}: ${esc(d.fuentes[k].error)}</span>`).join('')}</div>` : '');
+        return;
+      }
+      actual = d;
+      pintar(d);
+      const url = new URL(location.href); url.searchParams.set('ruc', d.ruc); history.replaceState(null, '', url);
+    } catch (e){
+      salida.innerHTML = '<div class="msg error">No se pudo conectar con el servidor. Intente nuevamente.</div>';
+    } finally {
+      $('#tBuscar').disabled = false;
+    }
+  }
+
+  function descargarJson(){
+    if (!actual) return;
+    const blob = new Blob([JSON.stringify(actual, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `consulta-${actual.ruc}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function reiniciar(){
+    actual = null; limpiarCabecera(); $('#ident').value = '';
+    salida.innerHTML = '<div class="vacio">Ingrese un RUC o una cédula y presione Enter para consultar.</div>';
+    history.replaceState(null, '', location.pathname); $('#ident').focus();
+  }
+
+  $('#form').addEventListener('submit', (e) => { e.preventDefault(); consultar($('#ident').value); });
+  $('#ident').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 13); });
+  $('#tBuscar').onclick = () => consultar($('#ident').value);
+  $('#tNuevo').onclick = reiniciar;
+  $('#tLimpiar').onclick = reiniciar;
+  $('#tRefrescar').onclick = () => actual && consultar(actual.ruc, true);
+  $('#tImprimir').onclick = () => { $$('.acc.cerrado').forEach(a => a.classList.remove('cerrado')); window.print(); };
+  $('#tJson').onclick = descargarJson;
+
+  $('#bOpciones').onclick = (e) => { e.stopPropagation(); $('#menu').classList.toggle('oculto'); };
+  document.addEventListener('click', () => $('#menu').classList.add('oculto'));
+  $$('#menu button').forEach(b => b.onclick = async () => {
+    if (!actual) return;
+    const op = b.dataset.op;
+    if (op === 'encuentra') window.open(actual.fuentes.encuentra.datos ? actual.fuentes.encuentra.datos.urlFicha : actual.fuentes.encuentra.url, '_blank', 'noopener');
+    if (op === 'sri') window.open(actual.fuentes.cipherbyte.url, '_blank', 'noopener');
+    if (op === 'enlace'){ try { await navigator.clipboard.writeText(location.href); toast('Enlace copiado'); } catch { toast(location.href); } }
+    if (op === 'json') descargarJson();
+    if (op === 'imprimir') $('#tImprimir').click();
+  });
+
+  const inicial = new URLSearchParams(location.search).get('ruc');
+  if (inicial) consultar(inicial); else $('#ident').focus();
+})();
+</script>
+</body>
+</html>

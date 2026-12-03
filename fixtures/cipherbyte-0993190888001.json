@@ -1,0 +1,42 @@
+{
+  "numeroRuc": "0993190888001",
+  "razonSocial": "PASTELERIA DOMREMI S.A",
+  "estadoContribuyenteRuc": "ACTIVO",
+  "tipoGasto": "Alimentación",
+  "actividadEconomicaPrincipal": "ELABORACIÓN DE OTROS PRODUCTOS DE PASTELERÍA.",
+  "ciiu": "C10710204",
+  "tipoContribuyente": "SOCIEDAD",
+  "regimen": "GENERAL",
+  "categoria": null,
+  "obligadoLlevarContabilidad": "SI",
+  "agenteRetencion": "SI",
+  "contribuyenteEspecial": "NO",
+  "informacionFechasContribuyente": {
+    "fechaInicioActividades": "2019-04-05 00:00:00.0",
+    "fechaCese": null,
+    "fechaReinicioActividades": null,
+    "fechaActualizacion": "2026-10-13 15:29:19.0"
+  },
+  "representantesLegales": [
+    { "identificacion": "0907519870", "nombre": "CEPEDA VARGAS FRANCISCO ALEJANDRO" }
+  ],
+  "motivoCancelacionSuspension": null,
+  "contribuyenteFantasma": "NO",
+  "transaccionesInexistente": "NO",
+  "fechaUltimaActualizacion": "2026-12-02T18:20:09.820463+00:00",
+  "establecimientos": [
+    { "nombreFantasiaComercial": null, "tipoEstablecimiento": "MAT", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI / VICTOR EMILIO ESTRADA 630 Y LAS MONJAS - FICUS", "estado": "ABIERTO", "numeroEstablecimiento": "001", "matriz": "SI" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI /", "estado": "ABIERTO", "numeroEstablecimiento": "002", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / CARBO (CONCEPCION) / GENERAL CORDOVA 810 Y JUNIN", "estado": "CERRADO", "numeroEstablecimiento": "003", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI / AV. JOAQUIN ORRANTIA Y AV. LEOPOLDO BENITEZ", "estado": "CERRADO", "numeroEstablecimiento": "004", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI / AV. V.E. ESTRADA 623 Y LAS MONJAS - FICUS", "estado": "CERRADO", "numeroEstablecimiento": "005", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI / GUILLERMO PAREJA ROLANDORODOLFO BAQUERIZO NAZUR 32 Y ALBOCENTRO 3", "estado": "ABIERTO", "numeroEstablecimiento": "006", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / XIMENA / AV. ERNESTO ALBAN 303", "estado": "ABIERTO", "numeroEstablecimiento": "007", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI /  SOLAR 1", "estado": "CERRADO", "numeroEstablecimiento": "008", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / SAMBORONDON / LA PUNTILLA (SATELITE) /", "estado": "CERRADO", "numeroEstablecimiento": "009", "matriz": "NO" },
+    { "nombreFantasiaComercial": "PASTELERIA DOMREMI S.A.", "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / FEBRES CORDERO / PORTETE 5133 Y 25 AVA", "estado": "CERRADO", "numeroEstablecimiento": "010", "matriz": "NO" },
+    { "nombreFantasiaComercial": null, "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / DAULE / LA AURORA (SATÉLITE) /", "estado": "CERRADO", "numeroEstablecimiento": "011", "matriz": "NO" },
+    { "nombreFantasiaComercial": null, "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / GUAYAQUIL / TARQUI / V.E.ESTRADA 605 Y AV.LAS MONJAS", "estado": "ABIERTO", "numeroEstablecimiento": "012", "matriz": "NO" },
+    { "nombreFantasiaComercial": null, "tipoEstablecimiento": "OFI", "direccionCompleta": "GUAYAS / DAULE / LOS LOJAS (ENRIQUE BAQUERIZO MORENO) /  SOLAR 1A", "estado": "ABIERTO", "numeroEstablecimiento": "013", "matriz": "NO" }
+  ]
+}
