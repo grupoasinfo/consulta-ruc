@@ -143,6 +143,11 @@ if (DEPURACION) {
   });
 }
 
+if (DEPURACION) {
+  // Última respuesta de Claude: tipo de bloques, motivo de parada, uso de tokens y texto devuelto
+  app.get('/api/depurar/claude', (req, res) => res.json(encuentraClaude.diagnostico() || { mensaje: 'Aún no hay consultas a Claude.' }));
+}
+
 app.get('/api/salud', (req, res) => res.json({
   ok: true,
   modoDemo: process.env.MODO_DEMO === '1',
