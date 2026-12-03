@@ -5,6 +5,7 @@ const path = require('path');
 const express = require('express');
 const { normalizarIdentificacion } = require('./src/identificacion');
 const encuentra = require('./src/sources/encuentra');
+const encuentraClaude = require('./src/sources/encuentra-claude');
 const cipherbyte = require('./src/sources/cipherbyte');
 const { comparar, alertas } = require('./src/analisis');
 
@@ -13,6 +14,9 @@ const CACHE_MINUTOS = Number(process.env.CACHE_MINUTOS || 60);
 const LIMITE_POR_MINUTO = Number(process.env.LIMITE_POR_MINUTO || 20);
 const MOSTRAR_ID_COMPLETA = process.env.MOSTRAR_ID_COMPLETA === '1';
 const DEPURACION = process.env.DEPURACION === '1';
+// Sitios que pueden mostrar esta aplicación dentro de un <iframe> (separados por espacio).
+// Ej.: "'self' https://crm.asinfo.com.ec"  ·  "*" permite cualquier sitio.
+const FRAME_ANCESTORS = (process.env.FRAME_ANCESTORS || '*').trim();
 
 const app = express();
 app.disable('x-powered-by');
@@ -21,8 +25,9 @@ app.set('trust proxy', 1);
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // Permite embeber la aplicación en los sitios autorizados (reemplaza a X-Frame-Options)
+    'Content-Security-Policy': `frame-ancestors ${FRAME_ANCESTORS}`,
   });
   next();
 });
@@ -60,6 +65,24 @@ function enmascarar(id) {
   return s.length > 4 ? s.slice(0, 2) + '•'.repeat(s.length - 4) + s.slice(-2) : s;
 }
 
+// Superintendencia (encuentra.ec): FUENTE_SUPERCIAS = auto | directo | claude
+//  - auto: intenta la lectura directa; si el sitio la rechaza (403/429/503) usa Claude.
+//    Tras un rechazo, durante 1 hora va directo a Claude para no repetir intentos fallidos.
+const MODO_SUPERCIAS = (process.env.FUENTE_SUPERCIAS || 'auto').toLowerCase();
+let directoBloqueadoHasta = 0;
+
+async function consultarSupercias(ruc) {
+  if (MODO_SUPERCIAS === 'claude') return seguro('encuentra.ec', () => encuentraClaude.consultar(ruc));
+  const usarDirecto = MODO_SUPERCIAS === 'directo' || Date.now() > directoBloqueadoHasta || process.env.MODO_DEMO === '1';
+  if (usarDirecto) {
+    const r = await seguro('encuentra.ec', () => encuentra.consultar(ruc));
+    if (r.ok || MODO_SUPERCIAS === 'directo' || ![403, 429, 503].includes(r.status)) return r;
+    directoBloqueadoHasta = Date.now() + 3600_000;
+    console.log(`encuentra.ec rechazó la consulta directa (${r.status}); se usa Claude durante la próxima hora.`);
+  }
+  return seguro('encuentra.ec', () => encuentraClaude.consultar(ruc));
+}
+
 async function seguro(fuente, fn) {
   try {
     return await fn();
@@ -77,7 +100,7 @@ app.get('/api/consulta/:id', limitador, async (req, res) => {
   if (enCache) return res.json({ ...enCache, desdeCache: true });
 
   const [r1, r2] = await Promise.all([
-    seguro('encuentra.ec', () => encuentra.consultar(ident.ruc)),
+    consultarSupercias(ident.ruc),
     seguro('cipherbyte', () => cipherbyte.consultar(ident.ruc)),
   ]);
 
@@ -120,10 +143,16 @@ if (DEPURACION) {
   });
 }
 
-app.get('/api/salud', (req, res) => res.json({ ok: true, modoDemo: process.env.MODO_DEMO === '1' }));
+app.get('/api/salud', (req, res) => res.json({
+  ok: true,
+  modoDemo: process.env.MODO_DEMO === '1',
+  fuenteSupercias: MODO_SUPERCIAS,
+  claudeConfigurado: Boolean(process.env.ANTHROPIC_API_KEY),
+  directoBloqueado: Date.now() < directoBloqueadoHasta,
+}));
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 
-app.listen(PUERTO, () => {
+app.listen(PUERTO, '0.0.0.0', () => {
   console.log(`Consulta RUC escuchando en http://localhost:${PUERTO}${process.env.MODO_DEMO === '1' ? '  (MODO DEMO)' : ''}`);
 });

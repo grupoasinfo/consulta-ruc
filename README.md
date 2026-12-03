@@ -67,6 +67,14 @@ Ver `.env.example`. Lo más relevante:
 - `CIPHERBYTE_URL` y `CIPHERBYTE_TOKEN` para cuando obtengan acceso de producción.
 - `DEPURACION=1` habilita `GET /api/depurar/encuentra/{RUC}`, que muestra las líneas de texto leídas de la ficha y los campos encontrados.
 
+## Lectura de encuentra.ec a través de Claude
+
+encuentra.ec rechaza (403) las consultas directas que llegan desde servidores en la nube como Railway. Por eso, con `FUENTE_SUPERCIAS=auto` (valor por defecto), si la consulta directa es rechazada la aplicación le pide a Claude (API de Anthropic, herramienta *web fetch*) que lea la ficha pública y devuelva los datos en JSON. La aplicación valida que el RUC coincida y que los valores sean numéricos antes de mostrarlos.
+
+- Configure `ANTHROPIC_API_KEY` (Claude Console → API Keys) y verifique que *web fetch* esté habilitado en Settings → Capabilities.
+- Costo: tokens de la ficha leída más la respuesta, por cada RUC nuevo. Cada ficha se guarda 24 h (`CACHE_SUPERCIAS_HORAS`) para no pagar dos veces.
+- Si encuentra.ec también restringe el acceso de Claude, la aplicación lo informa y sigue mostrando los datos del SRI; no intenta forzar el acceso.
+
 ## Mantenimiento del conector de encuentra.ec
 
 encuentra.ec no tiene API. El conector busca los datos por las etiquetas visibles («Capital suscrito», «Fecha de constitución», «Ingresos», tabla con columnas Ejercicio/Ingresos/Patrimonio…), no por el diseño de la página. Si el sitio cambia sus etiquetas:
@@ -80,3 +88,24 @@ encuentra.ec no tiene API. El conector busca los datos por las etiquetas visible
 - **encuentra.ec**: revise sus términos de uso antes de explotar la ficha de forma automatizada o con fines comerciales; la caché y el límite por IP reducen la carga sobre el sitio.
 - **Datos personales**: el nombre y la cédula del representante legal son datos personales; trátelos según la LOPDP.
 - La información es referencial. Para trámites oficiales, verifique en el SRI y en la Superintendencia de Compañías.
+
+## Publicar en Railway
+
+1. Suba esta carpeta a un repositorio privado de GitHub (sin `node_modules`).
+2. En Railway: **New Project → Deploy from GitHub repo** y elija el repositorio. Railway usa el `Dockerfile` y el `railway.json` (verificación de salud en `/api/salud`).
+3. En **Variables** agregue al menos `FRAME_ANCESTORS` (ver abajo). No defina `PORT` ni `MODO_DEMO`.
+4. En **Settings → Networking → Generate Domain** obtenga la URL pública (`https://….up.railway.app`) o configure su propio dominio.
+5. Cada `git push` a la rama principal vuelve a desplegar automáticamente.
+
+## Embeber en otro sitio (CRM)
+
+```html
+<iframe src="https://SU-URL.up.railway.app/?embebido=1"
+        style="width:100%;height:900px;border:0"
+        allow="clipboard-write" title="Consulta RUC"></iframe>
+```
+
+- `?embebido=1` oculta la barra superior y el pie (también se ocultan automáticamente dentro de un iframe; `?embebido=0` los fuerza a mostrarse).
+- `&ruc=0993190888001` abre la consulta directamente, por ejemplo desde la ficha de un cliente del CRM.
+- `FRAME_ANCESTORS` define qué sitios pueden embeberla. Por defecto `*` (cualquiera); en producción restrínjalo, por ejemplo: `'self' https://crm.su-dominio.com`.
+- Tras cada consulta la app envía al sitio anfitrión un `postMessage` con `{tipo:'consulta-ruc', ruc, razonSocial, estado}`, por si el CRM quiere aprovechar el resultado.
