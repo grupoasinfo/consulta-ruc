@@ -13,6 +13,7 @@ const HORAS_CACHE = Number(process.env.CACHE_SUPERCIAS_HORAS || 24);
 const BASE = process.env.ENCUENTRA_URL || 'https://encuentra.ec/empresa/';
 
 const cache = new Map();
+let ultimoDiagnostico = null;
 
 const ESQUEMA = `{
   "rucEncontrado": "string (RUC que aparece en la ficha)",
@@ -64,24 +65,72 @@ ${ESQUEMA}
 
 Reglas:
 - Copia los datos tal como aparecen en la página. No inventes ni estimes: si un dato no aparece, usa null.
-- Montos en dólares como números simples (568352, no "$568.352"). Porcentajes como número (30.7).
+- IMPORTANTE: números JSON sin separador de miles y con punto decimal: 16601947 (no 16.601.947 ni "$ 16.601.947"), 1.24 (no 1,24), 76.4 para 76,4 %.
+- Si un año no tiene dato de empleados ("—"), usa null.
 - "series": una fila por cada año de la tabla de series anuales, en orden ascendente.
 - Si la página no existe, no corresponde a una empresa o no se puede leer, devuelve {"error": "motivo breve"}.`;
 }
 
-function extraerJson(texto) {
-  const limpio = String(texto || '').replace(/```(?:json)?/gi, '').trim();
-  const ini = limpio.indexOf('{');
-  const fin = limpio.lastIndexOf('}');
-  if (ini < 0 || fin <= ini) return null;
-  try {
-    return JSON.parse(limpio.slice(ini, fin + 1));
-  } catch {
-    return null;
-  }
+/**
+ * Corrige los errores más comunes al copiar cifras ecuatorianas en JSON:
+ * 16.601.947 -> 16601947 · 1,24 -> 1.24 · "$ 662.959" se deja como texto (lo normaliza n()).
+ * También quita comas finales y comentarios de línea.
+ */
+function repararJson(txt) {
+  return txt
+    .replace(/\/\/[^\n"]*$/gm, '')
+    .replace(/(:\s*-?)(\d{1,3}(?:\.\d{3})+)(,\d+)?(?=\s*[,}\]\n])/g, (m, pre, ent, dec) => pre + ent.replace(/\./g, '') + (dec ? '.' + dec.slice(1) : ''))
+    .replace(/(:\s*-?\d+),(\d+)(?=\s*[,}\]\n])/g, '$1.$2')
+    .replace(/,(\s*[}\]])/g, '$1');
 }
 
-const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null));
+/** Devuelve los objetos JSON de primer nivel (llaves balanceadas) que aparecen en un texto. */
+function objetosJson(texto) {
+  const t = String(texto || '').replace(/```(?:json)?/gi, '');
+  const encontrados = [];
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== '{') continue;
+    let prof = 0, enCadena = false, escape = false;
+    for (let j = i; j < t.length; j++) {
+      const c = t[j];
+      if (enCadena) {
+        if (escape) escape = false;
+        else if (c === '\\') escape = true;
+        else if (c === '"') enCadena = false;
+        continue;
+      }
+      if (c === '"') enCadena = true;
+      else if (c === '{') prof++;
+      else if (c === '}' && --prof === 0) {
+        const crudo = t.slice(i, j + 1);
+        let obj = null;
+        try { obj = JSON.parse(crudo); } catch { try { obj = JSON.parse(repararJson(crudo)); } catch { /* no es JSON */ } }
+        if (obj) encontrados.push(obj);
+        i = j;
+        break;
+      }
+    }
+  }
+  return encontrados;
+}
+
+/** Elige el JSON con los datos de la ficha (el último que tenga campos esperados, o un {error}). */
+function extraerJson(texto) {
+  const objs = objetosJson(texto);
+  const conDatos = objs.filter((o) => o && (o.rucEncontrado || o.razonSocial || o.series || o.estadoResultados));
+  if (conDatos.length) return conDatos[conDatos.length - 1];
+  const conError = objs.filter((o) => o && o.error);
+  return conError.length ? conError[conError.length - 1] : null;
+}
+
+const n = (v) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string' || !v.trim()) return null;
+  let t = v.replace(/[$\s%\u00a0]/g, '').replace(/\u2212/g, '-');
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');
+  return Number.isFinite(Number(t)) ? Number(t) : null;
+};
 const b = (v) => (v === true || v === false ? v : null);
 const s = (v) => (v === null || v === undefined || v === '' ? null : String(v));
 const f = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -158,7 +207,7 @@ function normalizar(j, urlFicha) {
 
 function errorDeFetch(contenido) {
   for (const bloque of contenido || []) {
-    if (bloque.type === 'web_fetch_tool_result' && bloque.content && bloque.content.type === 'web_fetch_tool_result_error') {
+    if (/web_fetch_tool_result/.test(bloque.type || '') && bloque.content && /error/i.test(bloque.content.type || '')) {
       const codigo = bloque.content.error_code;
       const mensajes = {
         url_not_allowed: 'encuentra.ec no permite el acceso de Claude a esta página (o está restringido en la configuración de la organización).',
@@ -182,7 +231,7 @@ async function llamarClaude(mensajes) {
     },
     body: JSON.stringify({
       model: MODELO,
-      max_tokens: 4096,
+      max_tokens: 8192,
       tools: [{
         type: 'web_fetch_20250910',
         name: 'web_fetch',
@@ -233,8 +282,24 @@ async function consultar(ruc) {
   const errFetch = errorDeFetch(respuesta.content);
   const texto = (respuesta.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
   const json = extraerJson(texto);
-
-  if (!json) return { ok: false, fuente: 'encuentra.ec', url, error: errFetch || 'Claude no devolvió datos interpretables.' };
+  ultimoDiagnostico = {
+    ruc,
+    fecha: new Date().toISOString(),
+    modelo: MODELO,
+    stop_reason: respuesta.stop_reason,
+    bloques: (respuesta.content || []).map((c) => c.type + (c.content && c.content.type ? ':' + c.content.type : '') + (c.content && c.content.error_code ? ':' + c.content.error_code : '')),
+    uso: respuesta.usage || null,
+    errorFetch: errFetch,
+    jsonEncontrado: Boolean(json),
+    texto: texto.slice(0, 4000),
+  };
+  if (!json) {
+    console.log('[claude] respuesta sin JSON:', JSON.stringify({ ...ultimoDiagnostico, texto: texto.slice(0, 600) }));
+    let error = errFetch || 'Claude no devolvió datos interpretables.';
+    if (!errFetch && respuesta.stop_reason === 'max_tokens') error = 'La respuesta de Claude se cortó por longitud.';
+    if (!errFetch && respuesta.stop_reason === 'pause_turn') error = 'Claude no terminó de leer la ficha a tiempo.';
+    return { ok: false, fuente: 'encuentra.ec', url, error };
+  }
   if (json.error) return { ok: false, fuente: 'encuentra.ec', url, error: errFetch || `Ficha no disponible: ${json.error}` };
 
   const rucFicha = String(json.rucEncontrado || '').replace(/\D/g, '');
@@ -252,4 +317,8 @@ async function consultar(ruc) {
   return resultado;
 }
 
-module.exports = { consultar, normalizar, extraerJson, errorDeFetch };
+function diagnostico() {
+  return ultimoDiagnostico;
+}
+
+module.exports = { consultar, normalizar, extraerJson, errorDeFetch, diagnostico };
