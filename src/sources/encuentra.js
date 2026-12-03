@@ -258,7 +258,7 @@ async function consultar(ruc) {
   if (resp.status === 404) {
     return { ok: false, fuente: 'encuentra.ec', url, error: 'La compañía no está en el registro de la Superintendencia (las personas naturales no aparecen aquí).' };
   }
-  if (!resp.ok) return { ok: false, fuente: 'encuentra.ec', url, error: `La fuente respondió ${resp.status}.` };
+  if (!resp.ok) return { ok: false, fuente: 'encuentra.ec', url, status: resp.status, error: `La fuente respondió ${resp.status}.` };
 
   const { datos, camposEncontrados } = analizarFicha(resp.texto, resp.urlFinal || url);
   if (!resp.texto.includes(ruc)) {

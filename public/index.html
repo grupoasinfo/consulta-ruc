@@ -103,6 +103,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .pie{text-align:center;font-size:15px;padding:12px 10px 16px;border-top:1px solid #eee;margin-top:10px}
 .pie small{display:block;color:var(--gris);font-size:12.5px;margin-top:4px}
 .oculto{display:none!important}
+.embebido .topbar,.embebido .pie{display:none}
+.embebido .page{padding-top:4px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 18px;border-radius:4px;font-size:14px;z-index:50}
 @media print{
   .topbar,.toolbar,.opciones,.busq button,.pag,.tabs{display:none!important}
@@ -112,6 +114,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
+<script>
+  // Modo embebido: ?embebido=1 (o cuando se abre dentro de un iframe) oculta la barra superior y el pie
+  (function(){ var q = new URLSearchParams(location.search); var enIframe = false; try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
+    if (q.get('embebido') === '1' || (enIframe && q.get('embebido') !== '0')) document.documentElement.classList.add('embebido'); })();
+</script>
 <div class="topbar"><img src="as2-logo.png" alt="AS2 Software CRM"></div>
 
 <div class="page">
@@ -235,7 +242,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     ['#tRefrescar','#tImprimir','#tJson'].forEach(s => $(s).disabled = false);
 
     const chip = (n, x) => x.ok ? `<span class="chip ok">✓ ${n}</span>` : `<span class="chip bad" title="${esc(x.error)}">✗ ${n}: ${esc(x.error)}</span>`;
-    $('#estadoFuentes').innerHTML = `<div class="chips" style="margin-top:10px">${chip('SRI · cipherbyte', d.fuentes.cipherbyte)}${chip('Supercías · encuentra.ec', d.fuentes.encuentra)}
+    $('#estadoFuentes').innerHTML = `<div class="chips" style="margin-top:10px">${chip('SRI · cipherbyte', d.fuentes.cipherbyte)}${chip('Supercías · encuentra.ec' + (d.fuentes.encuentra.datos && d.fuentes.encuentra.datos.obtenidoVia ? ' (vía Claude)' : ''), d.fuentes.encuentra)}
       <span class="chip gr">${d.desdeCache ? 'Desde caché · ' : ''}Consultado ${new Date(d.consultadoEn).toLocaleString('es-EC')}</span></div>`
       + (d.advertencias && d.advertencias.length ? `<div class="msg aviso">${d.advertencias.map(esc).join('<br>')}</div>` : '');
   }
@@ -436,7 +443,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       return;
     }
     limpiarCabecera();
-    salida.innerHTML = '<div class="cargando"><div class="spinner"></div>Consultando SRI y Superintendencia de Compañías…</div>';
+    salida.innerHTML = '<div class="cargando"><div class="spinner"></div>Consultando SRI y Superintendencia de Compañías… (puede tardar hasta 30 segundos)</div>';
     $('#tBuscar').disabled = true;
     try{
       const r = await fetch('/api/consulta/' + encodeURIComponent(limpio) + (refrescar ? '?refrescar=1' : ''));
@@ -450,6 +457,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       actual = d;
       pintar(d);
       const url = new URL(location.href); url.searchParams.set('ruc', d.ruc); history.replaceState(null, '', url);
+      try { if (window.parent !== window) window.parent.postMessage({tipo:'consulta-ruc', ruc:d.ruc, razonSocial:d.razonSocial, estado:d.fuentes.cipherbyte.datos && d.fuentes.cipherbyte.datos.estado}, '*'); } catch (e) {}
     } catch (e){
       salida.innerHTML = '<div class="msg error">No se pudo conectar con el servidor. Intente nuevamente.</div>';
     } finally {
@@ -466,7 +474,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   function reiniciar(){
     actual = null; limpiarCabecera(); $('#ident').value = '';
     salida.innerHTML = '<div class="vacio">Ingrese un RUC o una cédula y presione Enter para consultar.</div>';
-    history.replaceState(null, '', location.pathname); $('#ident').focus();
+    const u = new URL(location.href); u.searchParams.delete('ruc'); history.replaceState(null, '', u); $('#ident').focus();
   }
 
   $('#form').addEventListener('submit', (e) => { e.preventDefault(); consultar($('#ident').value); });
