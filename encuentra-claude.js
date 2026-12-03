@@ -183,7 +183,6 @@ async function llamarClaude(mensajes) {
     body: JSON.stringify({
       model: MODELO,
       max_tokens: 4096,
-      temperature: 0,
       tools: [{
         type: 'web_fetch_20250910',
         name: 'web_fetch',
