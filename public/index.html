@@ -103,6 +103,16 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .pie{text-align:center;font-size:15px;padding:12px 10px 16px;border-top:1px solid #eee;margin-top:10px}
 .pie small{display:block;color:var(--gris);font-size:12.5px;margin-top:4px}
 .oculto{display:none!important}
+.tb.txt{width:auto;padding:0 12px;color:#fff;font-weight:700;font-size:14px;display:inline-flex;gap:7px;align-items:center}
+.log-filtros{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:4px 6px 10px}
+.log-filtros label{display:block;font-weight:700;font-size:14px;margin:0 0 3px}
+.log-filtros input{border:1px solid var(--borde);border-radius:4px;padding:8px 10px;font:inherit;font-size:15px;min-height:40px}
+.btn.sec{background:#fff;color:var(--azul);border:1px solid var(--azul)} .btn.sec:hover{background:var(--azul-c)} .btn.sec svg{stroke:var(--azul)}
+.btn.min{padding:5px 10px;font-size:13px}
+.log-tabla{overflow-x:auto;padding:0 6px}
+.log-tabla td{white-space:nowrap} .log-tabla td.emp{white-space:normal;min-width:220px}
+.log-info{color:var(--gris);font-size:14px;padding:0 6px 8px}
+@media print{#vistaLog{display:none!important}}
 .embebido .topbar,.embebido .pie{display:none}
 .embebido .page{padding-top:4px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 18px;border-radius:4px;font-size:14px;z-index:50}
@@ -129,7 +139,23 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <button class="tb" id="tImprimir" title="Imprimir / PDF" disabled><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z"/></svg></button>
     <button class="tb" id="tJson" title="Descargar JSON" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></button>
     <button class="tb" id="tLimpiar" title="Limpiar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="tb txt" id="tLog" title="Consultar el log de consultas por rango de fechas"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Consultar log</button>
   </div>
+
+  <section id="vistaLog" class="oculto">
+    <div class="titulo"><h1>Log de consultas</h1></div>
+    <form class="log-filtros" id="formLog" autocomplete="off">
+      <div><label for="logDesde">Desde</label><input type="date" id="logDesde" required></div>
+      <div><label for="logHasta">Hasta</label><input type="date" id="logHasta" required></div>
+      <div id="cajaClave" class="oculto"><label for="logClave">Clave del log</label><input type="password" id="logClave" autocomplete="current-password"></div>
+      <button class="btn" type="submit" id="bLogBuscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Consultar</button>
+      <button class="btn sec" type="button" id="bLogCsv" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Descargar Excel (CSV)</button>
+      <button class="btn sec" type="button" id="bLogVolver"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Volver</button>
+    </form>
+    <div id="salidaLog"><div class="vacio">Elija un rango de fechas y presione Consultar.</div></div>
+  </section>
+
+  <div id="vistaConsulta">
 
   <div class="resumen" id="resumen">
     <span>Ingresos</span><span>—</span><span>Resultado Neto -</span><span>—</span>
@@ -169,6 +195,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <div id="estadoFuentes"></div>
   <hr class="sep">
   <div id="salida"><div class="vacio">Ingrese un RUC o una cédula y presione Enter para consultar.</div></div>
+  </div>
 
   <div class="pie"><b>Organización:</b> ASINFO SOFTWARE &amp; DESARROLLO S.A. &nbsp;&nbsp; <b>Fuentes:</b> SRI (cipherbyte) · Superintendencia de Compañías (encuentra.ec)
     <small>Información pública y referencial. Para trámites oficiales verifique en el SRI y en la Superintendencia de Compañías.</small></div>
@@ -500,6 +527,85 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     if (op === 'json') descargarJson();
     if (op === 'imprimir') $('#tImprimir').click();
   });
+
+  // ---------- log de consultas ----------
+  const RESULTADOS = { consultado: ['Consultado', 'ab'], cache: ['Desde caché', 'sd'], sin_datos: ['Sin datos', 'dif'], invalida: ['Identificación inválida', 'ce'] };
+  const diaLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let claveLog = ''; try { claveLog = sessionStorage.getItem('claveLog') || ''; } catch {}
+  let filtroLog = null;
+
+  function mostrarVista(log){
+    $('#vistaLog').classList.toggle('oculto', !log);
+    $('#vistaConsulta').classList.toggle('oculto', log);
+    ['#tNuevo','#tBuscar','#tRefrescar','#tImprimir','#tJson','#tLimpiar','#tLog'].forEach(s => $(s).classList.toggle('oculto', log));
+  }
+  function abrirLog(){
+    if (!$('#logDesde').value){
+      const hoy = new Date(), hace = new Date(); hace.setDate(hoy.getDate() - 7);
+      $('#logDesde').value = diaLocal(hace); $('#logHasta').value = diaLocal(hoy);
+    }
+    mostrarVista(true);
+    buscarLog();
+  }
+  function rangoLog(){
+    const desde = $('#logDesde').value, hasta = $('#logHasta').value;
+    if (!desde || !hasta) return null;
+    const ini = new Date(desde + 'T00:00:00'), fin = new Date(hasta + 'T00:00:00'); fin.setDate(fin.getDate() + 1);
+    if (fin <= ini) return null;
+    return { desde: ini.toISOString(), hasta: fin.toISOString() };
+  }
+  async function pedirLog(rango, formato){
+    const q = new URLSearchParams({ ...rango, limite: '5000' }); if (formato) q.set('formato', formato);
+    const clave = $('#logClave').value || claveLog;
+    return fetch('/api/log?' + q, { headers: clave ? { Authorization: 'Bearer ' + clave } : {} });
+  }
+  async function buscarLog(){
+    const rango = rangoLog(), sal = $('#salidaLog');
+    if (!rango){ sal.innerHTML = '<div class="msg error">Revise el rango: la fecha «Hasta» no puede ser anterior a «Desde».</div>'; return; }
+    sal.innerHTML = '<div class="cargando"><div class="spinner"></div>Consultando el log…</div>';
+    $('#bLogBuscar').disabled = true; $('#bLogCsv').disabled = true;
+    try{
+      const r = await pedirLog(rango); const d = await r.json();
+      if (r.status === 401){
+        $('#cajaClave').classList.remove('oculto'); claveLog = ''; try { sessionStorage.setItem('claveLog', ''); } catch {}
+        sal.innerHTML = `<div class="msg aviso">${esc(d.error)}</div>`; $('#logClave').focus(); return;
+      }
+      if (!d.ok){ sal.innerHTML = `<div class="msg error">${esc(d.error || 'No se pudo consultar el log.')}</div>`; return; }
+      if ($('#logClave').value){ claveLog = $('#logClave').value; try { sessionStorage.setItem('claveLog', claveLog); } catch {} }
+      filtroLog = rango; $('#bLogCsv').disabled = !d.consultas.length;
+      pintarLog(d.consultas);
+    } catch (e){
+      sal.innerHTML = '<div class="msg error">No se pudo conectar con el servidor. Intente nuevamente.</div>';
+    } finally { $('#bLogBuscar').disabled = false; }
+  }
+  function pintarLog(filas){
+    const sal = $('#salidaLog');
+    if (!filas.length){ sal.innerHTML = '<div class="vacio">No hay consultas registradas en ese rango de fechas.</div>'; return; }
+    const unicos = new Set(filas.map(f => f.ruc).filter(Boolean)).size;
+    sal.innerHTML = `<div class="log-info">${num(filas.length)} consulta${filas.length === 1 ? '' : 's'} · ${num(unicos)} RUC distinto${unicos === 1 ? '' : 's'}${filas.length >= 5000 ? ' · se muestran las 5.000 más recientes; descargue el Excel o acorte el rango' : ''}</div>
+      <div class="log-tabla"><table><thead><tr><th>Fecha consulta</th><th>Identificación</th><th>Nombre empresa</th><th>IP</th><th>Equipo</th><th>Usuario</th><th>Resultado</th><th></th></tr></thead><tbody>${filas.map(f => {
+        const [txt, cls] = RESULTADOS[f.resultado] || [f.resultado, 'sd'];
+        const equipo = f.equipo ? esc(f.equipo) : (f.host_inverso ? `<span title="DNS inverso de la IP">${esc(f.host_inverso)}</span>` : ND);
+        return `<tr><td>${esc(new Date(f.fecha).toLocaleString('es-EC'))}</td><td>${esc(f.identificacion)}</td><td class="emp">${val(f.nombre_empresa)}</td><td>${val(f.ip)}</td><td>${equipo}</td><td>${val(f.usuario)}</td>
+          <td><span class="tag ${cls}">${esc(txt)}</span></td>
+          <td>${f.ruc ? `<button class="btn min" type="button" data-ruc="${esc(f.ruc)}" title="Volver a consultar este RUC">Consultar</button>` : ''}</td></tr>`;
+      }).join('')}</tbody></table></div>`;
+    $$('button[data-ruc]', sal).forEach(b => b.onclick = () => { mostrarVista(false); consultar(b.dataset.ruc); window.scrollTo(0, 0); });
+  }
+  async function descargarLogCsv(){
+    if (!filtroLog) return;
+    try{
+      const r = await pedirLog(filtroLog, 'csv');
+      if (!r.ok){ toast('No se pudo descargar el log'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+      a.download = `log-consultas-${$('#logDesde').value}_a_${$('#logHasta').value}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch { toast('No se pudo descargar el log'); }
+  }
+  $('#tLog').onclick = abrirLog;
+  $('#bLogVolver').onclick = () => mostrarVista(false);
+  $('#formLog').addEventListener('submit', (e) => { e.preventDefault(); buscarLog(); });
+  $('#bLogCsv').onclick = descargarLogCsv;
 
   const inicial = new URLSearchParams(location.search).get('ruc');
   if (inicial) consultar(inicial); else $('#ident').focus();

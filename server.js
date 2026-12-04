@@ -15,7 +15,8 @@ const PUERTO = Number(process.env.PORT || 3000);
 const LIMITE_POR_MINUTO = Number(process.env.LIMITE_POR_MINUTO || 20);
 const MOSTRAR_ID_COMPLETA = process.env.MOSTRAR_ID_COMPLETA === '1';
 const DEPURACION = process.env.DEPURACION === '1';
-// Clave para descargar el log de consultas (GET /api/log). Sin clave, el endpoint queda deshabilitado.
+// Clave para consultar el log (pantalla «Consultar log» y GET /api/log). Sin clave, el log queda abierto
+// para cualquiera que tenga la URL de la aplicación.
 const LOG_TOKEN = process.env.LOG_TOKEN || '';
 // 1 = intenta obtener el nombre DNS inverso de la IP de origen y guardarlo en el log
 const DNS_INVERSO = process.env.DNS_INVERSO !== '0';
@@ -137,7 +138,7 @@ app.get('/api/consulta/:id', limitador, async (req, res) => {
     return res.status(400).json({ ok: false, error: ident.error });
   }
 
-  // Caché persistente por RUC (CACHE_HORAS, 72 h por defecto). "Actualizar" (?refrescar=1) la omite.
+  // Caché persistente por RUC (CACHE_HORAS, 720 h = 30 días por defecto). "Actualizar" (?refrescar=1) la omite.
   let enCache = null;
   if (req.query.refrescar !== '1') {
     try { enCache = almacen.leerCache(ident.ruc); } catch (e) { console.error('Error leyendo la caché:', e.message); }
@@ -190,12 +191,13 @@ app.get('/api/consulta/:id', limitador, async (req, res) => {
 
 // ---------- descarga del log de consultas ----------
 // GET /api/log?formato=csv|json&desde=2026-12-01&hasta=2026-12-31&ruc=...&limite=1000
-// Requiere la clave LOG_TOKEN: cabecera "Authorization: Bearer <clave>" o ?token=<clave>
+// Si se definió LOG_TOKEN, exige la clave: cabecera "Authorization: Bearer <clave>" o ?token=<clave>
 const CAMPOS_LOG = ['id', 'fecha', 'identificacion', 'ruc', 'nombre_empresa', 'resultado', 'ip', 'equipo', 'usuario', 'host_inverso', 'navegador'];
 app.get('/api/log', (req, res) => {
-  if (!LOG_TOKEN) return res.status(404).json({ ok: false, error: 'El log no está habilitado (defina LOG_TOKEN).' });
-  const enviado = (req.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.query.token;
-  if (enviado !== LOG_TOKEN) return res.status(401).json({ ok: false, error: 'Clave inválida.' });
+  if (LOG_TOKEN) {
+    const enviado = (req.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.query.token;
+    if (enviado !== LOG_TOKEN) return res.status(401).json({ ok: false, requiereClave: true, error: enviado ? 'Clave incorrecta.' : 'Ingrese la clave del log.' });
+  }
 
   const filas = almacen.listarLog({ desde: req.query.desde, hasta: req.query.hasta, ruc: req.query.ruc, limite: req.query.limite });
   if (req.query.formato === 'csv') {
