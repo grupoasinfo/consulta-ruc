@@ -243,7 +243,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 
     const chip = (n, x) => x.ok ? `<span class="chip ok">✓ ${n}</span>` : `<span class="chip bad" title="${esc(x.error)}">✗ ${n}: ${esc(x.error)}</span>`;
     $('#estadoFuentes').innerHTML = `<div class="chips" style="margin-top:10px">${chip('SRI · cipherbyte', d.fuentes.cipherbyte)}${chip('Supercías · encuentra.ec' + (d.fuentes.encuentra.datos && d.fuentes.encuentra.datos.obtenidoVia ? ' (vía Claude)' : ''), d.fuentes.encuentra)}
-      <span class="chip gr">${d.desdeCache ? 'Desde caché · ' : ''}Consultado ${new Date(d.consultadoEn).toLocaleString('es-EC')}</span></div>`
+      <span class="chip gr" title="${d.desdeCache && d.cacheVence ? 'Datos guardados hasta ' + esc(new Date(d.cacheVence).toLocaleString('es-EC')) + '. Use Actualizar para consultar de nuevo las fuentes.' : ''}">${d.desdeCache ? 'Desde caché · ' : ''}Consultado ${new Date(d.consultadoEn).toLocaleString('es-EC')}</span></div>`
       + (d.advertencias && d.advertencias.length ? `<div class="msg aviso">${d.advertencias.map(esc).join('<br>')}</div>` : '');
   }
 
@@ -446,7 +446,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     salida.innerHTML = '<div class="cargando"><div class="spinner"></div>Consultando SRI y Superintendencia de Compañías… (puede tardar hasta 30 segundos)</div>';
     $('#tBuscar').disabled = true;
     try{
-      const r = await fetch('/api/consulta/' + encodeURIComponent(limpio) + (refrescar ? '?refrescar=1' : ''));
+      // El CRM puede indicar el equipo y el usuario en la URL (?equipo=...&usuario=...) para el log de consultas
+      const qs = new URLSearchParams(location.search), cab = {};
+      ['equipo','usuario'].forEach(k => { const v = qs.get(k); if (v) cab['X-' + k[0].toUpperCase() + k.slice(1)] = encodeURIComponent(v.slice(0, 100)); });
+      const r = await fetch('/api/consulta/' + encodeURIComponent(limpio) + (refrescar ? '?refrescar=1' : ''), { headers: cab });
       const d = await r.json();
       if (!d.ok){
         actual = null;
