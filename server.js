@@ -2,18 +2,23 @@
 // y cipherbyte (SRI). Ejecutar:  npm start   ·   Modo demostración:  npm run demo
 
 const path = require('path');
+const dns = require('dns').promises;
 const express = require('express');
 const { normalizarIdentificacion } = require('./src/identificacion');
 const encuentra = require('./src/sources/encuentra');
 const encuentraClaude = require('./src/sources/encuentra-claude');
 const cipherbyte = require('./src/sources/cipherbyte');
 const { comparar, alertas } = require('./src/analisis');
+const almacen = require('./src/almacen');
 
 const PUERTO = Number(process.env.PORT || 3000);
-const CACHE_MINUTOS = Number(process.env.CACHE_MINUTOS || 60);
 const LIMITE_POR_MINUTO = Number(process.env.LIMITE_POR_MINUTO || 20);
 const MOSTRAR_ID_COMPLETA = process.env.MOSTRAR_ID_COMPLETA === '1';
 const DEPURACION = process.env.DEPURACION === '1';
+// Clave para descargar el log de consultas (GET /api/log). Sin clave, el endpoint queda deshabilitado.
+const LOG_TOKEN = process.env.LOG_TOKEN || '';
+// 1 = intenta obtener el nombre DNS inverso de la IP de origen y guardarlo en el log
+const DNS_INVERSO = process.env.DNS_INVERSO !== '0';
 // Sitios que pueden mostrar esta aplicación dentro de un <iframe> (separados por espacio).
 // Ej.: "'self' https://crm.asinfo.com.ec"  ·  "*" permite cualquier sitio.
 const FRAME_ANCESTORS = (process.env.FRAME_ANCESTORS || '*').trim();
@@ -50,13 +55,45 @@ setInterval(() => {
   for (const [ip, lista] of accesos) if (!lista.some((t) => ahora - t < 60_000)) accesos.delete(ip);
 }, 300_000).unref();
 
-// ---------- caché en memoria ----------
-const cache = new Map();
-function desdeCache(ruc) {
-  const e = cache.get(ruc);
-  if (e && Date.now() - e.t < CACHE_MINUTOS * 60_000) return e.v;
-  cache.delete(ruc);
-  return null;
+// ---------- log de consultas ----------
+// Nombre del equipo / usuario: el navegador no expone el nombre del computador, así que
+// se aceptan los que envíe el CRM (parámetros ?equipo= y ?usuario= de la URL del iframe,
+// que la interfaz reenvía en las cabeceras X-Equipo y X-Usuario).
+function limpiarTexto(v) {
+  if (v == null) return null;
+  try { v = decodeURIComponent(v); } catch {}
+  const s = String(v).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return s ? s.slice(0, 100) : null;
+}
+
+async function dnsInverso(ip) {
+  if (!ip) return null;
+  const limpia = ip.replace(/^::ffff:/, '');
+  try {
+    const nombres = await Promise.race([
+      dns.reverse(limpia),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref()),
+    ]);
+    return nombres && nombres[0] ? nombres[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+function registrarConsulta(req, datos) {
+  try {
+    const ip = req.ip ? req.ip.replace(/^::ffff:/, '') : null;
+    const id = almacen.registrar({
+      ...datos,
+      ip,
+      equipo: limpiarTexto(req.get('x-equipo') || req.query.equipo),
+      usuario: limpiarTexto(req.get('x-usuario') || req.query.usuario),
+      navegador: req.get('user-agent'),
+    });
+    if (DNS_INVERSO) dnsInverso(ip).then((h) => { try { almacen.actualizarHostInverso(id, h); } catch {} });
+  } catch (e) {
+    console.error('No se pudo registrar la consulta en el log:', e.message);
+  }
 }
 
 function enmascarar(id) {
@@ -94,10 +131,25 @@ async function seguro(fuente, fn) {
 
 app.get('/api/consulta/:id', limitador, async (req, res) => {
   const ident = normalizarIdentificacion(req.params.id);
-  if (!ident.ok) return res.status(400).json({ ok: false, error: ident.error });
+  const ingresada = String(req.params.id || '').replace(/\D/g, '');
+  if (!ident.ok) {
+    registrarConsulta(req, { identificacion: ingresada, resultado: 'invalida' });
+    return res.status(400).json({ ok: false, error: ident.error });
+  }
 
-  const enCache = req.query.refrescar === '1' ? null : desdeCache(ident.ruc);
-  if (enCache) return res.json({ ...enCache, desdeCache: true });
+  // Caché persistente por RUC (CACHE_HORAS, 72 h por defecto). "Actualizar" (?refrescar=1) la omite.
+  let enCache = null;
+  if (req.query.refrescar !== '1') {
+    try { enCache = almacen.leerCache(ident.ruc); } catch (e) { console.error('Error leyendo la caché:', e.message); }
+  }
+  if (enCache) {
+    registrarConsulta(req, { identificacion: ingresada, ruc: ident.ruc, nombreEmpresa: enCache.respuesta.razonSocial, resultado: 'cache' });
+    return res.json({
+      ...enCache.respuesta,
+      desdeCache: true,
+      cacheVence: new Date(enCache.guardado + almacen.CACHE_HORAS * 3600_000).toISOString(),
+    });
+  }
 
   const [r1, r2] = await Promise.all([
     consultarSupercias(ident.ruc),
@@ -126,12 +178,39 @@ app.get('/api/consulta/:id', limitador, async (req, res) => {
   };
 
   if (!respuesta.ok) {
+    registrarConsulta(req, { identificacion: ingresada, ruc: ident.ruc, resultado: 'sin_datos' });
     respuesta.error = 'Ninguna de las dos fuentes devolvió información para esta identificación.';
     return res.status(404).json(respuesta);
   }
-  cache.set(ident.ruc, { t: Date.now(), v: respuesta });
-  if (cache.size > 2000) cache.delete(cache.keys().next().value);
+  registrarConsulta(req, { identificacion: ingresada, ruc: ident.ruc, nombreEmpresa: respuesta.razonSocial, resultado: 'consultado' });
+  // Si ambas fuentes respondieron se guarda por CACHE_HORAS; si una falló, solo 1 hora para reintentarla pronto.
+  try { almacen.guardarCache(ident.ruc, respuesta, r1.ok && r2.ok); } catch (e) { console.error('Error guardando la caché:', e.message); }
   res.json(respuesta);
+});
+
+// ---------- descarga del log de consultas ----------
+// GET /api/log?formato=csv|json&desde=2026-12-01&hasta=2026-12-31&ruc=...&limite=1000
+// Requiere la clave LOG_TOKEN: cabecera "Authorization: Bearer <clave>" o ?token=<clave>
+const CAMPOS_LOG = ['id', 'fecha', 'identificacion', 'ruc', 'nombre_empresa', 'resultado', 'ip', 'equipo', 'usuario', 'host_inverso', 'navegador'];
+app.get('/api/log', (req, res) => {
+  if (!LOG_TOKEN) return res.status(404).json({ ok: false, error: 'El log no está habilitado (defina LOG_TOKEN).' });
+  const enviado = (req.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.query.token;
+  if (enviado !== LOG_TOKEN) return res.status(401).json({ ok: false, error: 'Clave inválida.' });
+
+  const filas = almacen.listarLog({ desde: req.query.desde, hasta: req.query.hasta, ruc: req.query.ruc, limite: req.query.limite });
+  if (req.query.formato === 'csv') {
+    const celda = (v) => {
+      if (v == null) return '';
+      let s = String(v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s; // evita fórmulas al abrir en Excel
+      return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const csv = '\ufeff' + [CAMPOS_LOG.join(';'), ...filas.map((f) => CAMPOS_LOG.map((c) => celda(f[c])).join(';'))].join('\r\n');
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="log-consultas-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return res.send(csv);
+  }
+  res.json({ ok: true, total: filas.length, consultas: filas });
 });
 
 if (DEPURACION) {
@@ -154,6 +233,7 @@ app.get('/api/salud', (req, res) => res.json({
   fuenteSupercias: MODO_SUPERCIAS,
   claudeConfigurado: Boolean(process.env.ANTHROPIC_API_KEY),
   directoBloqueado: Date.now() < directoBloqueadoHasta,
+  almacen: (() => { try { return almacen.estado(); } catch (e) { return { error: e.message }; } })(),
 }));
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
