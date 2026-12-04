@@ -19,8 +19,8 @@ const { DatabaseSync } = require('node:sqlite');
 
 const DIR = process.env.DATOS_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, '..', 'datos');
 const PERSISTENTE = Boolean(process.env.DATOS_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH);
-const CACHE_HORAS = Number(process.env.CACHE_HORAS || 72);
-const LOG_DIAS = Number(process.env.LOG_DIAS || 0); // 0 = conservar el log indefinidamente
+const CACHE_HORAS = Number(process.env.CACHE_HORAS || 720); // 30 días
+const LOG_DIAS = Number(process.env.LOG_DIAS || 180);       // 0 = conservar el log indefinidamente
 
 fs.mkdirSync(DIR, { recursive: true });
 const ARCHIVO = path.join(DIR, 'consulta-ruc.db');
@@ -73,7 +73,7 @@ function leerCache(ruc) {
 }
 
 // completa = false (una de las fuentes falló): se guarda con vigencia de 1 hora, para que
-// la fuente que falló se vuelva a intentar pronto en lugar de esperar las 72 horas.
+// la fuente que falló se vuelva a intentar pronto en lugar de esperar los 30 días.
 function guardarCache(ruc, respuesta, completa = true) {
   const guardado = completa ? Date.now() : Date.now() - Math.max(vigenciaMs() - 3600_000, 0);
   stGuardar.run(ruc, guardado, JSON.stringify(respuesta));
@@ -127,6 +127,7 @@ function estado() {
   return {
     persistente: PERSISTENTE,
     cacheHoras: CACHE_HORAS,
+    logDias: LOG_DIAS,
     rucEnCache: db.prepare('SELECT COUNT(*) AS n FROM cache').get().n,
     consultasRegistradas: db.prepare('SELECT COUNT(*) AS n FROM log_consultas').get().n,
   };

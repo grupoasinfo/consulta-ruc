@@ -15,7 +15,7 @@ Botonera: nueva consulta · consultar · actualizar (vuelve a consultar las fuen
 
 ```
 server.js                  Servidor Express: /api/consulta/{id}, /api/log, límite por IP
-src/almacen.js             Caché de 72 h por RUC y log de consultas (SQLite integrado en Node)
+src/almacen.js             Caché de 30 días por RUC y log de consultas (180 días) (SQLite integrado en Node)
 src/identificacion.js      Validación de cédula/RUC (módulo 10 y 11)
 src/sources/cipherbyte.js  Conector SRI (JSON)
 src/sources/encuentra.js   Conector Superintendencia (lectura de la ficha HTML)
@@ -64,19 +64,22 @@ pm2 start server.js --name consulta-ruc
 
 Ver `.env.example`. Lo más relevante:
 - `MOSTRAR_ID_COMPLETA=0` enmascara la cédula del representante legal (recomendado por LOPDP).
-- `CACHE_HORAS` (72 por defecto), `LIMITE_POR_MINUTO` protegen a las fuentes de exceso de consultas.
+- `CACHE_HORAS` (720 = 30 días por defecto), `LIMITE_POR_MINUTO` protegen a las fuentes de exceso de consultas.
 - `CIPHERBYTE_URL` y `CIPHERBYTE_TOKEN` para cuando obtengan acceso de producción.
 - `DEPURACION=1` habilita `GET /api/depurar/encuentra/{RUC}`, que muestra las líneas de texto leídas de la ficha y los campos encontrados.
 
-## Caché de 72 horas y log de consultas
+## Caché de 30 días y log de consultas
 
-Cada consulta exitosa se guarda por RUC durante `CACHE_HORAS` (72 h). Si se vuelve a consultar el mismo RUC dentro de ese plazo, la respuesta sale de lo guardado (la interfaz muestra «Desde caché») sin consultar las fuentes. El botón **Actualizar** fuerza una consulta nueva y renueva lo guardado. Si una de las dos fuentes falló, el resultado parcial se guarda solo 1 hora para reintentarla pronto.
+Cada consulta exitosa se guarda por RUC durante `CACHE_HORAS` (720 h = 30 días). Si se vuelve a consultar el mismo RUC dentro de ese plazo, la respuesta sale de lo guardado (la interfaz muestra «Desde caché») sin consultar las fuentes. El botón **Actualizar** fuerza una consulta nueva y renueva lo guardado. Si una de las dos fuentes falló, el resultado parcial se guarda solo 1 hora para reintentarla pronto.
 
 Cada consulta (incluso las respondidas desde caché o con identificación inválida) queda en el log con: fecha (UTC), identificación ingresada, RUC, nombre de la empresa, resultado (`consultado`, `cache`, `sin_datos`, `invalida`), IP de origen, equipo, usuario, DNS inverso de la IP y navegador.
 
 - **IP**: se toma de `X-Forwarded-For` a través del proxy de Railway (`trust proxy`). Es la IP pública de la oficina o del proveedor de internet, no la IP interna del equipo.
 - **Nombre del equipo**: el navegador no permite que una página web lea el nombre del computador. Por eso el CRM puede enviarlo en la URL del iframe: `?embebido=1&equipo=PC-VENTAS-01&usuario=jperez`. Si el CRM no lo conoce, conviene enviar al menos el usuario del CRM, que identifica igual a quién hizo la consulta. Además se guarda el DNS inverso de la IP, que normalmente es un nombre del proveedor de internet y no del equipo.
-- **Descargar el log**: defina `LOG_TOKEN` y abra `GET /api/log?token=CLAVE&formato=csv` (se abre en Excel). Filtros opcionales: `desde=2026-12-01`, `hasta=2026-12-31`, `ruc=…`, `limite=…`. Sin `formato=csv` devuelve JSON.
+- **Consultar el log en la aplicación**: el botón **Consultar log** de la botonera (junto a Limpiar) abre la pantalla del log. Se elige un rango de fechas, se presiona Consultar y se ve cada consulta con fecha, identificación, nombre de la empresa, IP, equipo, usuario y resultado. El botón **Consultar** de cada fila vuelve a consultar ese RUC, y **Descargar Excel (CSV)** baja el rango elegido.
+- **Clave del log**: si se define `LOG_TOKEN`, la pantalla pide esa clave una vez por sesión del navegador. Sin `LOG_TOKEN` el log queda abierto para cualquiera que tenga la URL de la aplicación, así que se recomienda definirla.
+- **Retención**: el log se conserva `LOG_DIAS` (180 por defecto); lo más antiguo se borra solo cada hora. `0` lo conserva indefinidamente.
+- **API**: `GET /api/log?formato=csv` (o JSON sin `formato`), con filtros opcionales `desde`, `hasta` (fechas ISO), `ruc` y `limite`, y la clave en `Authorization: Bearer CLAVE` o `?token=CLAVE`.
 
 **Persistencia en Railway**: el disco del contenedor se borra en cada despliegue, por eso la base SQLite (`consulta-ruc.db`) debe estar en un **Volume**:
 1. En el servicio: **New → Volume**, ruta de montaje `/data`. La app lo detecta con `RAILWAY_VOLUME_MOUNT_PATH`.
